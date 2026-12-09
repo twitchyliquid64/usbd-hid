@@ -38,9 +38,16 @@ pub fn gen_serializer(fields: Vec<ReportUnaryField>, typ: MainItemKind) -> Resul
         let report_count = field.descriptor_item.report_count;
         let rc = match report_size {
             1 => {
-                // bitfield, stored in a u8 / u16 / u32
-                elems.push(write_value(field.bit_width, offset, quote!(#ident)));
-                offset += field.bit_width / 8;
+                // Pack the backing elements, including the descriptor's padding bits.
+                if let Some(len) = field.array_len {
+                    for i in 0..len {
+                        elems.push(write_value(field.bit_width, offset, quote!(#ident[#i])));
+                        offset += field.bit_width / 8;
+                    }
+                } else {
+                    elems.push(write_value(field.bit_width, offset, quote!(#ident)));
+                    offset += field.bit_width / 8;
+                }
                 Ok(())
             }
             8 => {
