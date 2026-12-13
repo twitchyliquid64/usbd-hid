@@ -299,6 +299,41 @@ mod tests {
         assert_eq!(CustomPackedBits::desc(), expected);
     }
 
+    #[gen_hid_descriptor(
+        (collection = APPLICATION, usage_page = GENERIC_DESKTOP, usage = KEYBOARD) = {
+            (usage_page = KEYBOARD, usage_min = 0xE0, usage_max = 0xE7) = {
+                #[packed_bits = 8] #[item_settings(data,variable,absolute)] modifier=input;
+            };
+            (usage_min = 0x04, usage_max = 0xDF) = {
+                #[packed_bits = 220] #[item_settings(data,variable,absolute)] nkro=input;
+            };
+        }
+    )]
+    struct PackedKeyboardBitmap {
+        modifier: u8,
+        nkro: [u8; 28],
+    }
+
+    #[test]
+    fn serializes_packed_keyboard_bitmap() {
+        let report = PackedKeyboardBitmap {
+            modifier: 0x02,
+            nkro: core::array::from_fn(|index| index as u8 & 0x0f),
+        };
+        let mut buffer = [0xff; 30];
+        assert_eq!(report.serialize(&mut buffer).unwrap(), 29);
+        assert_eq!(buffer[0], report.modifier);
+        assert_eq!(buffer[1..29], report.nkro);
+        assert_eq!(buffer[29], 0xff);
+
+        let mut short_buffer = [0xff; 28];
+        assert!(report.serialize(&mut short_buffer).is_err());
+        assert_eq!(short_buffer, [0xff; 28]);
+        assert!(PackedKeyboardBitmap::desc()
+            .windows(8)
+            .any(|items| items == [0x95, 220, 0x81, 0x02, 0x95, 4, 0x81, 0x03]));
+    }
+
     #[test]
     fn test_mouse_descriptor() {
         let expected = &[

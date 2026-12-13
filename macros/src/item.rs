@@ -22,12 +22,14 @@ pub struct MainItem {
 #[derive(Debug, Clone)]
 pub struct ReportUnaryField {
     pub bit_width: usize,
+    pub array_len: Option<usize>,
     pub descriptor_item: MainItem,
     pub ident: Ident,
 }
 
 /// analyze_field constructs a main item from an item spec & field.
 pub fn analyze_field(field: Field, ft: Type, item: &ItemSpec) -> Result<ReportUnaryField> {
+    let is_array = matches!(ft, Type::Array(_));
     let (p, size) = parse_type(&field, ft)?;
 
     if p.path.segments.len() != 1 {
@@ -64,6 +66,8 @@ pub fn analyze_field(field: Field, ft: Type, item: &ItemSpec) -> Result<ReportUn
     }
 
     let mut output = unary_item(field.ident.clone().unwrap(), item.kind, bit_width);
+
+    output.array_len = is_array.then_some(size);
 
     if let Some(want_bits) = item.want_bits {
         // bitpack
@@ -139,6 +143,7 @@ fn unary_item(id: Ident, kind: MainItemKind, bit_width: usize) -> ReportUnaryFie
     ReportUnaryField {
         ident: id,
         bit_width,
+        array_len: None,
         descriptor_item: MainItem {
             kind,
             logical_minimum: 0,
